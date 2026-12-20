@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>28 × 28 の画像を一列に並べる ｜ MNIST</title>
+<style>
+:root{--ink:#14243c;--muted:#546581;--line:#dce3ed;--blue:#155bd6;--lt:#edf4ff;--orange:#bf5108;--cell:clamp(205px,29vh,286px)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f1f5fa;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue","Hiragino Sans","Yu Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body,button,select{-webkit-text-size-adjust:100%}
+main{max-width:1150px;margin:0 auto;padding:clamp(12px,2.6vh,30px) 24px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,2.6vw,32px);line-height:1.3;letter-spacing:.015em}h2{font-size:17px;font-weight:720;line-height:1.25}
+header,.between,.line,.buttons,button,.cap,.formula,.controls,.readout{display:flex;align-items:center}
+header,.between,.controls{justify-content:space-between;gap:12px}
+header{margin-bottom:17px}
+.line{gap:10px}.cap{gap:8px;color:var(--blue);font-size:12px;letter-spacing:.12em;font-weight:740;margin-bottom:5px}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9}
+button,select,input{font:inherit;accent-color:var(--blue);color:inherit;cursor:pointer}
+button,select{font-size:14px;font-weight:620;background:#fff;border:1px solid #ccd7e5;border-radius:10px;padding:0 14px;height:40px}
+button{justify-content:center;gap:7px;white-space:nowrap}
+button:hover:enabled,select:hover{border-color:#9dbbe9;background:#eef5ff}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #4599ff;outline-offset:3px}
+button:active:enabled{transform:translateY(1px)}
+.label,label{font-size:13px;font-weight:640;color:var(--muted)}
+select{color:var(--ink);padding:0 8px}
+.surface{background:white;border:1px solid var(--line);border-radius:20px;box-shadow:0 7px 25px #273d5c07;overflow:hidden}
+#stage{position:relative;padding:22px 32px 14px}
+#upper{display:grid;grid-template-columns:var(--cell) 1fr;gap:clamp(24px,5vw,72px);position:relative}
+.boxHead{display:flex;align-items:center;gap:10px;height:28px;margin-bottom:12px}
+.idx{color:var(--blue);font-size:13px;font-weight:750;letter-spacing:.02em;display:inline-grid;place-items:center;background:var(--lt);border-radius:7px;height:26px;min-width:29px;padding:0 5px}
+code,.mono{font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:550;font-size:13px}
+code{color:var(--muted)}
+#src{width:100%;aspect-ratio:1;display:block;cursor:crosshair;border-radius:5px;background:#050709;touch-action:manipulation}
+#info{min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+#info .boxHead{margin-bottom:0}
+#inspect{display:flex;flex-direction:column;justify-content:space-evenly;flex:1;gap:5px;padding:8px 0}
+#example{font-size:13px;color:#1655b9;background:#fff;border:0;height:28px;padding:2px 5px;gap:4px}
+#example:hover{background:#f2f7ff}
+#example svg{width:15px;height:15px}
+.zoom{display:grid;grid-template-columns:75px 1fr;align-items:center}
+.values{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-radius:7px;gap:1px;background:#718095;border:1px solid #73849a}
+.values span{display:grid;place-items:center;height:clamp(35px,5vh,50px);font-size:clamp(14px,1.55vw,20px);font-weight:660;position:relative}
+.values span:first-child{border-radius:6px 0 0 6px}.values span:last-child{border-radius:0 6px 6px 0}
+.values span.marked{box-shadow:0 0 0 3px var(--accent);z-index:1;border-radius:3px}
+.before{--accent:#fb912d;color:var(--orange)}.after{--accent:#369aff;color:var(--blue)}
+.zoom b{font-size:14px}
+#arrows{margin-left:75px;display:grid;grid-template-columns:repeat(8,1fr);justify-items:center;align-items:center;color:#899ab4}
+#arrows svg{height:19px}
+.formula{background:#eff5ff;color:#1a427b;justify-content:space-between;border-radius:9px;min-height:44px;padding:7px 15px;gap:8px;font-size:14px}
+#math{font-size:18px;font-weight:700}
+#math b{color:var(--blue)}
+#unit{font-size:13px}
+#flattenHead{margin-top:16px;margin-bottom:8px;min-height:29px;display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+#flattenHead .boxHead{margin:0 auto 0 0}
+#status{font-size:14px;font-weight:700;color:var(--blue)}
+#count{font-size:19px;font-weight:700;color:var(--ink)}
+#output{position:relative;height:clamp(146px,20vh,195px);background:radial-gradient(#d6e1ef .85px, transparent .95px) 0 0 / 15px 15px}
+#track{height:42px;position:absolute;bottom:0;width:100%;border-radius:4px;cursor:crosshair}
+#seek{opacity:0;position:absolute;bottom:0;left:0;margin:0;width:100%;height:42px;cursor:ew-resize}
+#output:focus-within #track{outline:3px solid #4599ff;outline-offset:3px}
+#motion{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.tick{display:flex;justify-content:space-between;color:#546882;font-size:12px;margin-top:5px;position:relative}
+.tick span:not(:first-child,:last-child){position:absolute;transform:translateX(-50%)}
+.controls{padding:16px 30px;border-top:1px solid var(--line);background:#fafcff}
+.buttons{gap:8px;flex-wrap:wrap}
+#play{background:var(--blue);color:white;border:1px solid var(--blue);min-width:124px;height:44px;font-size:15px}
+#play:hover{background:#124cba}
+#play svg{fill:currentColor;stroke:none}
+#reset{padding:0 11px}
+#explain{margin-top:12px;color:#405777;font-size:14px;line-height:1.8}
+#explain b{color:#1a4da3}
+details{margin:12px 0;color:#526580;font-size:14px}summary{cursor:pointer;font-weight:620}details>div{margin-top:10px;background:white;padding:16px 22px;border-radius:12px}pre{overflow:auto;color:#184785;font-size:14px}
+#notice{font-size:12px;color:var(--muted)}
+@media(max-width:940px){
+main{padding:14px}#stage{padding:18px 19px 12px}#upper{gap:22px;grid-template-columns:min(var(--cell),26vw) 1fr}.zoom{grid-template-columns:56px 1fr}#arrows{margin-left:56px}.controls{padding:14px 16px}.buttons{gap:5px}button,select{padding:0 8px;font-size:13px}#info code{display:none}#math{font-size:16px}#unit{font-size:12px}#example{font-size:12px}
+}
+@media(max-width:740px){
+header{align-items:flex-start;flex-wrap:wrap;margin-bottom:11px}.cap{font-size:10px}h1{font-size:22px}main{padding:12px 9px}#stage{padding:12px 12px 8px}#upper{display:flex;flex-direction:column;gap:12px}#input{display:flex;align-items:center;justify-content:space-between;gap:5px}#input .boxHead{flex-wrap:wrap;width:110px;height:auto}#input code{width:100%;padding-left:36px}#src{width:min(49vw,196px);margin-right:calc((100% - min(49vw,196px) - 110px)/2)}
+.boxHead{gap:7px}h2{font-size:15px}.idx{font-size:11px;min-width:25px;height:23px}
+#info .boxHead{margin-bottom:2px}#inspect{padding:3px 0 9px;gap:3px}.values span{font-size:clamp(10px,2.8vw,15px);height:31px}.zoom{grid-template-columns:1fr}.zoom b{display:none}#arrows{margin:0}#arrows svg{height:13px}
+#unit{font-size:11px}#math{font-size:14px}.formula{padding:5px 8px;min-height:35px;flex-wrap:wrap;gap:1px 6px}
+#flattenHead{gap:3px 7px;margin:9px 0 5px}#flattenHead h2{font-size:14px}#status{font-size:12px}#count{font-size:16px}
+#flattenHead .label{font-size:11px}#output{height:115px}#track,#seek{height:32px}
+.controls{flex-wrap:wrap;gap:8px;padding:11px 12px}.buttons{display:grid;width:100%;grid-template-columns:1fr 1fr 1fr 1fr 1fr 1fr 1fr;gap:7px}.buttons button{grid-column:span 2;height:38px}#reset{grid-column:span 1}#play{grid-column:span 3;min-width:auto;height:38px}.controls .line{margin-left:auto}.buttons button:nth-child(5),.buttons button:nth-child(6){grid-column:span 2}
+#range{font-size:12px}#explain,details{font-size:13px}.tick{font-size:10px}#sample{height:33px}#example{padding:0}.surface{border-radius:14px}.controls .line{margin-top:-46px;width:40%;justify-content:flex-end;gap:5px}.controls select{height:38px}
+}
+@media(max-width:480px){header{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px}.cap{letter-spacing:.05em}h1{font-size:clamp(15px,4.6vw,21px)}header .label{display:none}#sample{font-size:12px;padding:0 4px;max-width:103px}#flattenHead h2{font-size:13px}#flattenHead .boxHead{gap:4px}#flattenHead .idx{display:none}#output{height:108px}.buttons button{font-size:12px;padding:0 4px;gap:2px}.buttons button svg{width:14px}#reset{padding:0}.buttons #play{font-size:14px}#range{font-size:11px}.controls .line{font-size:12px}}
+@media(max-width:360px){#example svg{display:none}#range,#example{font-size:10px}.controls .line span{display:none}#status{font-size:11px}#flattenHead h2{font-size:12px}.buttons button{font-size:11px}.buttons{gap:4px}}
+/* 再生中に画像の直下を通る28画素分のスペースを確保 */
+@media(min-width:941px){#flattenHead{margin-left:calc(var(--cell) + clamp(24px,5vw,72px))}}
+@media(min-width:741px) and (max-width:940px){#flattenHead{margin-left:calc(min(var(--cell),26vw) + 22px)}}
+@media(max-width:740px){
+  .controls{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px}
+  .buttons{display:contents}
+  .buttons #play{grid-area:1/1/2/5}
+  .buttons #reset{grid-area:1/5/2/6}
+  .controls .line{grid-area:1/6/2/9;margin:0;width:100%;justify-content:space-around}
+  .controls .line select{flex:1;min-width:0}
+  .buttons #back,.buttons #step,.buttons #prevRow,.buttons #nextRow{grid-column:span 2}
+  #output{touch-action:pan-y}
+}
+#seek{touch-action:pan-y}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><div class="cap"><svg viewBox="0 0 18 18" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M0 0h5v5H0zm6.5 0h5v5h-5zm6.5 0h5v5h-5zM0 6.5h5v5H0zm6.5 0h5v5h-5zM0 13h18v5H0z"/></svg> MNIST　/　Flatten()</div>
+<h1>28 × 28 の画像を一列に並べる</h1></div>
+<label class="line"><span class="label">入力画像</span><select id="sample" aria-label="入力画像"></select></label>
+</header>
+<div class="surface">
+<div id="stage">
+<div id="upper">
+<div id="input">
+<div class="boxHead"><span class="idx">01</span><h2>元の画像</h2><code>28 × 28</code></div>
+<canvas id="src" role="img" aria-label="MNISTの原画像。任意の画素を選ぶとその位置で停止します。"></canvas>
+</div>
+<div id="info">
+<div class="boxHead"><span class="idx">02</span><h2>画素の値を255で割る</h2><code>Rescaling(1 / 255)</code></div>
+<div id="inspect">
+<div class="between"><span class="label" id="range"></span><button id="example"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>「5」の6行目を見る</button></div>
+<div class="zoom before"><b>元の値</b><div class="values" id="before"></div></div>
+<div id="arrows" aria-hidden="true"></div>
+<div class="zoom after"><b>変換後</b><div class="values" id="after"></div></div>
+</div>
+<div class="formula"><span id="unit"></span><span id="math"></span></div>
+</div>
+</div>
+<div id="flattenHead">
+<div class="boxHead"><span class="idx">03</span><h2>一列に並べる</h2></div>
+<span id="status"></span>
+<div class="label"><span id="count">0</span> / 784 個</div>
+</div>
+<div id="output"><canvas id="track" aria-hidden="true"></canvas><input type="range" id="seek" min="0" max="784" step="1" value="0" aria-label="並べ終えた画素数"></div>
+<div class="tick"><span>1番目</span><span style="left:25%">196</span><span style="left:50%">392</span><span style="left:75%">588</span><span>784番目</span></div>
+<canvas id="motion" aria-hidden="true"></canvas>
+</div>
+<div class="controls">
+<div class="buttons">
+<button id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="symbol" d="M6 3 21 12 6 21Z"/></svg><span id="playText">最初から再生</span></button>
+<button id="reset" title="先頭に戻る" aria-label="先頭に戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg></button>
+<button id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>1画素</button>
+<button id="step">1画素<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+<button id="prevRow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 6-6 6 6 6m6-12-6 6 6 6"/></svg>1行</button>
+<button id="nextRow">1行<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 6 6-6 6m6-12 6 6-6 6"/></svg></button>
+</div>
+<label class="line"><span>速さ</span><select id="speed" aria-label="再生速度">
+<option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="1" selected>1倍</option><option value="2">2倍</option><option value="4">4倍</option>
+</select></label>
+</div>
+</div>
+<details><summary>Pythonのコードと画素番号の見方</summary><div>
+<pre>keras.Input(shape=(28, 28)),
+keras.layers.Rescaling(1 / 255),
+keras.layers.Flatten(),</pre>
+<p>図では左上を1番目と数えます。1行目の最後は28番目、2行目の先頭は29番目です。</p>
+<p id="mapping"></p>
+<p>Pythonでは0から数えるので、図の157番目は配列の <code>[156]</code> です。</p>
+<p id="notice">図の小数は表示用に小数第3位まで丸めています。帯は黒を0、白を1として縦に伸ばしたものです。アニメーションは並び順を示すための表現です。</p>
+</div></details>
+</main>
+<script>
+'use strict';
+// 添付の MNIST.html に含まれる画像。先頭は x_train[0]、続いてテスト画像 0〜9。
+const images = Uint8Array.from(atob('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'), ch=>ch.charCodeAt(0));
+const get=id=>document.getElementById(id);
+const N=28, length=N*N;
+const box=get('stage'), src=get('src'), motion=get('motion'), track=get('track');
+const sample=get('sample'), seek=get('seek'), speed=get('speed');
+const colors=Array.from({length:256},(_,i)=>'rgb('+i+','+i+','+i+')');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const clamp=(a,b,t)=>Math.max(a,Math.min(b,t));
+const ease=t=>t*t*(3-2*t);
+const mix=(a,b,t)=>a+(b-a)*t;
+const rowOf=i=>Math.floor(i/N);
+let image, scaled, flat, layout, selection=-1, group=-1;
+let count=157, playing=false, intro=true, phase=null, raf=0, last=0;
+// 1行の移動時間（秒）。行を拡大し、28個の画素を左から順番に下の帯へ送る。
+const duration=1.32, lift=0.22, start=0.305, arrival=0.56, gap=(1-arrival)/27;
+const playPath='M6 3 21 12 6 21Z',pausePath='M5 4h5v16H5zM14 4h5v16h-5z';
+sample.add(new Option('5（学習用）',0));
+for(let k=0;k<10;k++)sample.add(new Option(k+'（テスト）',k+1));
+for(let n=0;n<8;n++){
+  for(const id of ['before','after'])get(id).append(document.createElement('span'));
+  get('arrows').insertAdjacentHTML('beforeend','<svg viewBox="0 0 20 20"><path d="M10 2v15m-5-5 5 5 5-5"/></svg>');
+}
+function loadImage(){
+  const offset=Number(sample.value)*length;
+  image=images.slice(offset,offset+length);
+  // Rescaling では行と列を保つ。Flatten では行の順序を保って連結する。
+  scaled=Array.from({length:N},(_,r)=>Array.from(image.subarray(r*N,(r+1)*N),v=>v/255));
+  flat=scaled.flat();
+  group=selection=-1;
+}
+function rect(el,origin){
+  const q=el.getBoundingClientRect();
+  return {x:q.left-origin.left,y:q.top-origin.top,w:q.width,h:q.height};
+}
+function sizeCanvas(el,scale){
+  const q=el.getBoundingClientRect();
+  el.width=Math.round(q.width*scale);el.height=Math.round(q.height*scale);
+  const ctx=el.getContext('2d');
+  ctx.setTransform(el.width/q.width,0,0,el.height/q.height,0,0);
+  return ctx;
+}
+function resize(){
+  const origin=box.getBoundingClientRect();
+  const dpr=Math.min(3,Math.max(1,window.devicePixelRatio||1));
+  const a=rect(src,origin),b=rect(track,origin),lane=rect(get('output'),origin);
+  const ratio=Math.ceil(784/b.w);
+  layout={a,b,lane,grid:sizeCanvas(src,Math.max(dpr,2)),strip:sizeCanvas(track,Math.max(dpr,ratio)),ctx:sizeCanvas(motion,dpr)};
+  render();
+}
+function showNumbers(i){
+  if(i===selection)return;
+  selection=i;
+  const r=rowOf(i),c=i%N,first=r*N+Math.min(20,Math.floor(c/8)*8);
+  if(first!==group){
+    group=first;
+    get('range').textContent=(r+1)+'行目の'+(first%N+1)+'〜'+(first%N+8)+'列目';
+    for(let k=0;k<8;k++){
+      const v=image[first+k];
+      for(const id of ['before','after']){
+        const el=get(id).children[k];
+        el.style.backgroundColor=colors[v];el.style.color=v<125?'#fff':'#070c15';
+        el.textContent=id==='before'?v:flat[first+k].toFixed(3);
+      }
+    }
+  }
+  for(let k=0;k<8;k++){
+    for(const id of ['before','after'])get(id).children[k].classList.toggle('marked',i-first===k);
+    get('arrows').children[k].style.color=i-first===k?'#155bd6':'';
+  }
+  get('unit').textContent=(r+1)+'行 '+(c+1)+'列 → '+(i+1)+'番目';
+  get('math').innerHTML=image[i]+' ÷ 255 '+(image[i]%255?'≈':'=')+' <b>'+flat[i].toFixed(3)+'</b>';
+  get('mapping').textContent='（'+(r+1)+'行目 − 1）× 28 ＋ '+(c+1)+'列目 → '+(i+1)+'番目';
+}
+function drawGrid(i){
+  const {a,grid:g}=layout;
+  const cell=a.w/N,r=rowOf(i),c=i%N;
+  for(let p=0;p<length;p++){
+    const x=(p%N)*cell,y=rowOf(p)*cell;
+    g.fillStyle=colors[image[p]];g.fillRect(x,y,cell+.3,cell+.3);
+  }
+  // 元の画像は参照用に残し、すでに移した部分だけに薄い青を重ねる。
+  g.fillStyle='rgba(57,139,248,.19)';
+  g.fillRect(0,0,a.w,rowOf(count)*cell);
+  g.fillRect(0,rowOf(count)*cell,(count%N)*cell,cell);
+  g.beginPath();
+  for(let k=1;k<28;k++){g.moveTo(k*cell,0);g.lineTo(k*cell,a.h);g.moveTo(0,k*cell);g.lineTo(a.w,k*cell)}
+  g.lineWidth=.6;g.strokeStyle='rgba(165,183,204,.48)';g.stroke();
+  g.strokeStyle='#54b2ff';g.lineWidth=1.5;g.strokeRect(.8,r*cell,a.w-1.6,cell);
+  g.strokeStyle='#ff9225';g.lineWidth=2;g.strokeRect((group%N)*cell,r*cell,8*cell,cell);
+  g.lineWidth=3;g.strokeStyle='#ff7900';g.strokeRect(c*cell,r*cell,cell,cell);
+  g.lineWidth=1;g.strokeStyle='white';g.strokeRect(c*cell+1.5,r*cell+1.5,cell-3,cell-3);
+}
+function drawStrip(i){
+  const {strip:g,b}=layout;
+  // 依存する画面幅にかかわらず、784画素が全て残るよう実画素境界で描く。
+  const w=track.width,h=track.height,px=v=>Math.round(v*w/length);
+  g.save();g.resetTransform();g.fillStyle='#e7edf5';g.fillRect(0,0,w,h);
+  g.fillStyle='#c1cfe1';for(let n=N;n<length;n+=N)g.fillRect(px(n),0,Math.max(1,Math.round(w/b.w)),h);
+  for(let p=0;p<count;p++){
+    g.fillStyle=colors[Math.round(flat[p]*255)];
+    g.fillRect(px(p),0,px(p+1)-px(p),h);
+  }
+  g.restore();
+  if(count<length){
+    const end=(rowOf(i)+1)*b.w/N;
+    const start=rowOf(i)*b.w/N;
+    g.lineWidth=2;g.strokeStyle='#2087f8';g.strokeRect(start+1,1,end-start-2,b.h-2);
+    const x=clamp(0,b.w-2,i*b.w/length);
+    g.fillStyle='#ff8d2d';g.fillRect(x,0,2,b.h);
+  }
+}
+function motionFrame(row,t,i){
+  const {ctx:g,a,b,lane}=layout;
+  g.clearRect(0,0,motion.width,motion.height);
+  const pitch=b.w/N, unit=b.w/length, cell=a.w/N;
+  const H=Math.min(36,Math.max(17,pitch*.94)),Y=lane.y+H/2+3;
+  const still=t===null || reduced.matches, raising=!still&&t<lift;
+  
+  const y0=a.y+cell*(row+.5),y1=b.y+b.h/2;
+  // 1行分の28個の正方形を拡大してから、28個の別々の着地点へ運ぶ。
+  for(let col=0;col<N;col++){
+    const p=row*N+col;
+    const x0=a.x+(col+.5)*cell,x1=lane.x+(col+.5)*pitch,x2=b.x+(p+.5)*unit;
+    const done=p<count;
+    const f=still||done?0:clamp(0,1,(t-start-col*gap)/(arrival-start));
+    const amount=ease(f);
+    let x=mix(x1,x2,amount),y=mix(Y,y1,amount);
+    let w=mix(pitch-1.25,unit,amount),h=mix(H,b.h,amount);
+    if(raising){
+      // 先に行を真下に引き出し、次に左右に広げる。
+      const compact=matchMedia('(max-width:740px)').matches;
+      const spread=ease(clamp(0,1,(t/lift-.5)*2));
+      // スマートフォンでは数値欄の下から広げ、文章を隠さない。
+      const base=compact?lane.y+cell*.5+1:y0;
+      const pull=compact?0:ease(clamp(0,1,t/lift*2));
+      x=mix(x0,x1,spread);
+      y=mix(mix(base,lane.y+cell*.5+1,pull),Y,spread);
+      w=mix(cell-.5,pitch-1.25,spread);h=mix(cell,H,spread);
+    }
+    if(!raising){
+      g.fillStyle='#eaf0f7';g.fillRect(x1-pitch/2+.55,Y-H/2,pitch-1.1,H);
+    }
+    if(done&&t!==null&&count<length)continue;
+    g.globalAlpha=1;
+    g.fillStyle=colors[Math.round(255*flat[p])];g.fillRect(x-w/2,y-h/2,w,h);
+    if(raising||f>0){
+      g.strokeStyle='#549df2';g.lineWidth=.9;g.strokeRect(x-w/2,y-h/2,w,h);
+    }
+    g.globalAlpha=1;
+    if(p===i&&!raising&&count<length){
+      g.strokeStyle='#2283f6';g.lineWidth=2.5;g.strokeRect(x-w/2,y-h/2,w,h);
+    }
+  }
+  if(!playing&&t===null){
+    const x1=lane.x+(i%N+.5)*pitch,x2=lane.x+(i+.5)*unit;
+    const dy=b.y-(Y+H/2);
+    g.beginPath();g.moveTo(x1,Y+H/2+2);
+    g.bezierCurveTo(x1,Y+H/2+dy*.6,x2,b.y-dy*.6,x2,b.y-6);
+    g.strokeStyle='#1476e5';g.lineWidth=1.7;g.stroke();
+    g.fillStyle='#1476e5';g.beginPath();g.moveTo(x2-4,b.y-8);g.lineTo(x2,b.y);g.lineTo(x2+4,b.y-8);g.fill();
+  }
+}
+let lastRow=-1,lastCount=-1;
+function render(){
+  if(!layout)return;
+  const row=phase===null?rowOf(Math.max(0,count-1)):Math.min(27,Math.floor(phase));
+  const t=phase===null?null:phase-row;
+  const i=clamp(row*28,row*28+27,Math.max(0,count-1));
+  showNumbers(i);
+  if(lastRow!==row||lastCount!==count){
+    get('count').textContent=count;seek.value=count;
+    seek.setAttribute('aria-valuetext',count+'個を配置済み');
+    get('status').textContent=count===784?'完了　28 × 28 → 784':(row+1)+'行目　'+(row*28+1)+'〜'+(row*28+28)+'番目';
+    get('step').disabled=get('nextRow').disabled=count===784;
+    get('back').disabled=get('prevRow').disabled=count===0;
+    lastRow=row;lastCount=count;
+  }
+  drawGrid(i);drawStrip(i);motionFrame(row,t,i);
+}
+function updatePlay(){
+  get('playText').textContent=playing?'一時停止':intro||count===784?'最初から再生':count===0?'再生':'再開';
+  get('symbol').setAttribute('d',playing?pausePath:playPath);
+}
+function pause(){
+  playing=false;cancelAnimationFrame(raf);last=0;updatePlay();
+}
+function jump(n){
+  intro=false;pause();count=clamp(0,length,Math.round(n));phase=null;
+  render();updatePlay();
+}
+function tick(now){
+  if(!playing)return;
+  const dt=last?Math.min(.09,(now-last)/1000):0;last=now;
+  phase+=dt*Number(speed.value)/duration;
+  if(phase>=N){jump(length);return}
+  const row=Math.floor(phase),t=phase-row;
+  count=row*N+clamp(0,27,Math.floor((t-arrival)/gap+1+1e-9));
+  render();raf=requestAnimationFrame(tick);
+}
+function toggle(){
+  if(playing){pause();render();return}
+  if(intro||count===length)jump(0);
+  if(phase===null){
+    const pos=count%N;
+    phase=rowOf(count)+(pos?arrival+(pos-1)*gap+.000001:0);
+  }
+  playing=true;updatePlay();last=0;raf=requestAnimationFrame(tick);
+}
+get('play').onclick=toggle;
+get('back').onclick=()=>jump(count-1);
+get('step').onclick=()=>jump(count+1);
+get('prevRow').onclick=()=>jump(count-N);
+get('nextRow').onclick=()=>jump(count+N);
+get('reset').onclick=()=>jump(0);
+get('example').onclick=()=>{sample.value='0';loadImage();jump(157)};
+sample.onchange=()=>{loadImage();jump(0)};
+seek.oninput=()=>jump(Number(seek.value));
+seek.onpointerdown=e=>{
+  if(e.button!==0)return;
+  e.preventDefault();seek.setPointerCapture(e.pointerId);
+  const go=evt=>{const r=seek.getBoundingClientRect();jump(1+Math.floor((evt.clientX-r.left)*784/r.width))};
+  go(e);seek.onpointermove=go;
+};
+seek.onlostpointercapture=()=>{seek.onpointermove=null};
+src.onclick=e=>{
+  const r=src.getBoundingClientRect();
+  const index=(v,side)=>clamp(0,27,Math.floor(N*v/side));
+  jump(index(e.clientY-r.top,r.height)*N+index(e.clientX-r.left,r.width)+1);
+};
+for(const [key,name] of Object.entries({back:'1画素戻る',step:'1画素進む',prevRow:'1行戻る',nextRow:'1行進む'})){
+  get(key).setAttribute('aria-label',name);get(key).title=name;
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){pause();render()}});
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches('select,input,button'))return;
+  if(e.key===' '){e.preventDefault();toggle()}
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();jump(count+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?28:1))}
+});
+loadImage();resize();updatePlay();
+new ResizeObserver(resize).observe(box);
+window.addEventListener('resize',resize);
+</script>
+</body>
+</html>
